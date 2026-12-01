@@ -193,7 +193,8 @@
     "notificationTitle": "Habits",
     "notificationBody": "Il te reste des habitudes à faire aujourd’hui.",
     "channelName": "Rappels",
-    "habitBody": "Pas encore faite aujourd’hui."
+    "habitBody": "Pas encore faite aujourd’hui.",
+    "done": "Faite"
   },
   "welcome": {
     "skip": "Passer",
