@@ -5,12 +5,12 @@ import { Pressable, View } from 'react-native';
 import { BackLink } from '@/components/buttons';
 import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
-import { MiniTrend, StatTile, TrendLine } from '@/components/stats';
+import { DayStrip, MiniTrend, StatTile, TrendLine } from '@/components/stats';
 import { Text, Title } from '@/components/text';
 import { useSnapshot } from '@/db/store';
 import { habitStats } from '@/domain/habit-stats';
 import { useToday } from '@/hooks/use-today';
-import { daysValue, rateValue, recordValue, trend } from '@/i18n/stats-text';
+import { daysValue, last30Label, rateValue, recordValue, trend } from '@/i18n/stats-text';
 import { useTheme } from '@/theme';
 
 /** 2 · Statistiques — one card per active habit. */
@@ -50,11 +50,21 @@ export default function StatsScreen() {
               <View className="flex-row gap-2">
                 <StatTile className="flex-1" size="md" value={daysValue(t, s.streak)} label={t('stats.streak')} />
                 <StatTile className="flex-1" size="md" value={recordValue(t, s.record)} label={t('stats.record')} />
-                <StatTile className="flex-1" size="md" value={rateValue(t, s.last30.ratio)} label={t('stats.last30Short')}>
+                <StatTile
+                  className="flex-1"
+                  size="md"
+                  value={rateValue(t, s.last30)}
+                  label={last30Label(t, s.last30, s.start, true)}
+                >
                   {change && <TrendLine trend={change} />}
                 </StatTile>
               </View>
-              <MiniTrend months={s.months} color={habit.color} />
+              {/* A young habit has no months to compare yet: its days so far say more. */}
+              {s.young ? (
+                <DayStrip days={s.recent} color={habit.color} />
+              ) : (
+                <MiniTrend months={s.periods.rates} color={habit.color} />
+              )}
             </Pressable>
           );
         })}
