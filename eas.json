@@ -24,6 +24,9 @@
     "production": {
       "env": {
         "EXPO_PUBLIC_FEEDBACK_EMAIL": "hello@arn0.be"
+      },
+      "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.2"
       }
     }
   },
