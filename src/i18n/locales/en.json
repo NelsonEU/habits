@@ -210,7 +210,8 @@
     "notificationTitle": "Habits",
     "notificationBody": "Some habits aren’t ticked yet today.",
     "channelName": "Reminders",
-    "habitBody": "Not ticked yet today."
+    "habitBody": "Not ticked yet today.",
+    "done": "Done"
   },
   "welcome": {
     "skip": "Skip",

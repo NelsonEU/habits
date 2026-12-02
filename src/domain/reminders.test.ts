@@ -1,6 +1,6 @@
 import type { Day } from './day';
 import type { Habit, Reminder } from './model';
-import { freeHour, fromTime, reminderMoments, toTime } from './reminders';
+import { doneData, freeHour, fromTime, parseDoneData, reminderMoments, toTime } from './reminders';
 
 // Local times: the app schedules in the phone's timezone.
 const at = (day: number, hours: number, minutes = 0) => new Date(2026, 9, day, hours, minutes);
@@ -100,4 +100,19 @@ test('freeHour picks the first whole hour not taken', () => {
 test('toTime and fromTime round-trip', () => {
   expect(toTime(fromTime('07:05'))).toBe('07:05');
   expect(toTime(at(8, 22, 30))).toBe('22:30');
+});
+
+describe('done data', () => {
+  it('round-trips, with the day of the reminder', () => {
+    const data = doneData(3, at(8, 23, 59));
+    expect(data).toEqual({ habitId: 3, day: '2026-10-08' });
+    expect(parseDoneData(JSON.parse(JSON.stringify(data)))).toEqual(data);
+  });
+
+  it('rejects anything else', () => {
+    expect(parseDoneData(undefined)).toBeNull();
+    expect(parseDoneData({})).toBeNull();
+    expect(parseDoneData({ habitId: '3', day: '2026-10-08' })).toBeNull();
+    expect(parseDoneData({ habitId: 3, day: '2026-13-08' })).toBeNull();
+  });
 });
