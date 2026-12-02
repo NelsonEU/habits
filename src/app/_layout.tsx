@@ -9,7 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { initDatabase } from '@/db/schema';
 import { useSnapshot } from '@/db/store';
-import { useReminderSync } from '@/reminders/notifications';
+import { useDoneAction, useReminderSync } from '@/reminders/notifications';
 import { ThemeProvider, useTheme } from '@/theme';
 
 export default function RootLayout() {
@@ -26,11 +26,12 @@ export default function RootLayout() {
 
 /**
  * Everything that needs the database, hence inside SQLiteProvider: the theme setting comes from
- * it, and scheduled reminders follow its data.
+ * it, scheduled reminders follow its data, and their "Done" button writes to it.
  */
 function ThemedApp() {
   const { settings } = useSnapshot();
   useReminderSync();
+  useDoneAction();
   return (
     <ThemeProvider preference={settings.theme}>
       <Screens />

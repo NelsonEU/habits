@@ -1,4 +1,4 @@
-import { toDay } from './day';
+import { isDay, toDay, type Day } from './day';
 import { habitsOn, type Snapshot } from './model';
 
 /** iOS keeps at most 64 pending notifications per app; stay under it. */
@@ -64,4 +64,19 @@ export function fromTime(time: string): Date {
   const date = new Date();
   date.setHours(hours, minutes, 0, 0);
   return date;
+}
+
+/** What a habit reminder carries, so its "Done" button knows what to tick. */
+export type DoneData = { habitId: number; day: Day };
+
+/** The data for a habit reminder at `date`: the day is the reminder's own, not the day of the tap. */
+export const doneData = (habitId: number, date: Date): DoneData => ({ habitId, day: toDay(date) });
+
+/** Reads it back from a notification, or null if it isn't a habit reminder's. */
+export function parseDoneData(data: unknown): DoneData | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const { habitId, day } = data as Record<string, unknown>;
+  if (typeof habitId !== 'number' || !Number.isInteger(habitId)) return null;
+  if (typeof day !== 'string' || !isDay(day)) return null;
+  return { habitId, day };
 }
