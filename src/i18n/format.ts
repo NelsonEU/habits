@@ -33,6 +33,9 @@ export function weekLabel(first: Day, last: Day, locale: string): string {
 /** "5 janv. 2024", "Jan 5, 2024". */
 export const shortDate = (day: Day, locale: string) => format(day, locale, { day: 'numeric', month: 'short', year: 'numeric' });
 
+/** "3 nov.", "Nov 3". */
+export const dayMonth = (day: Day, locale: string) => format(day, locale, { day: 'numeric', month: 'short' });
+
 /** "87 %" in French, "87%" in English. */
 export const percent = (ratio: number, locale: string) =>
   new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(ratio);

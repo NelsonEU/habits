@@ -2,15 +2,33 @@ import {
   addDays,
   addMonths,
   type Day,
+  daysBetween,
   eachDay,
   firstDayOfMonth,
   lastDayOfMonth,
   maxDay,
   minDay,
-  type Month,
   monthOf,
+  startOfWeek,
   weekdayOf,
 } from './day';
+
+/*
+ * How much history each statistic needs before it says something. A young habit gets charts
+ * that start on its first day and grow; a verdict waits until it rests on enough days.
+ */
+/** Under this many weeks of history, "Am I improving?" compares weeks instead of months. */
+export const WEEKLY_UNTIL_WEEKS = 8;
+/** Days of each weekday needed before naming the hardest and easiest ones. */
+export const MIN_WEEKDAY_SAMPLES = 4;
+/** Gap, in percentage points, between the hardest and easiest weekdays for either to stand out. */
+export const MIN_WEEKDAY_GAP = 15;
+/** Days the previous 30-day period needs before the last 30 days are compared with it. */
+export const MIN_TREND_DAYS = 14;
+/** Days a week or month in progress needs before its bar shows (it's noise until then). */
+export const MIN_PARTIAL_DAYS = { week: 3, month: 7 };
+/** Under this many days, a rate reads better as "6/8" than as a percent. */
+export const FRACTION_UNDER_DAYS = 14;
 
 /** What the stats need to know about one habit. */
 export type HabitHistory = {
@@ -64,28 +82,69 @@ export function bestStreak(h: HabitHistory): Streak | null {
   return best;
 }
 
-/** Rate over the last 30 days, and over the 30 days before, for the trend. */
-export function last30Days(h: HabitHistory, today: Day): { current: Rate; previous: Rate } {
+/**
+ * Rate over the last 30 days, and over the 30 days before for the trend. `previous` is null
+ * when it has too few days to compare with.
+ */
+export function last30Days(h: HabitHistory, today: Day): { current: Rate; previous: Rate | null } {
   const end = effectiveEnd(h, today);
   const from = addDays(end, -29);
-  return {
-    current: rate(h, from, end),
-    previous: rate(h, addDays(from, -30), addDays(from, -1)),
-  };
+  const previous = rate(h, addDays(from, -30), addDays(from, -1));
+  return { current: rate(h, from, end), previous: previous.total >= MIN_TREND_DAYS ? previous : null };
 }
 
-/** The 12 complete months before the current one (Oct 2025 – Sep 2026 on 7 Oct 2026). */
-export function lastTwelveMonths(today: Day): { months: Month[]; from: Day; to: Day } {
+/** One bar of "Am I improving?": a week (keyed by its first day) or a month. */
+export type PeriodRate = Rate & { key: string; partial: boolean };
+
+/**
+ * The period in progress has no rate yet while it has fewer than `min` days: one ticked day
+ * would read as a 100 % month. Unless it's the habit's first period, the only one there is.
+ */
+function settlePartial(rates: PeriodRate[], min: number): PeriodRate[] {
+  return rates.map((r, i) =>
+    r.partial && r.total < min && i > 0 && rates[i - 1].ratio !== null ? { ...r, ratio: null } : r,
+  );
+}
+
+/** The habit's first week, or the current one for a habit that starts later. */
+const firstWeek = (h: HabitHistory, today: Day, weekStartsOn: 'monday' | 'sunday') =>
+  startOfWeek(minDay(h.start, today), weekStartsOn);
+
+/** Weeks from the habit's first week to the current one, both included. */
+export function weeksSinceStart(h: HabitHistory, today: Day, weekStartsOn: 'monday' | 'sunday'): number {
+  return daysBetween(firstWeek(h, today, weekStartsOn), startOfWeek(today, weekStartsOn)) / 7 + 1;
+}
+
+/**
+ * `slots` weeks starting on the habit's first week: past weeks, the current one so far
+ * (`partial`), then weeks still to come (no rate), so the chart fills up from the left.
+ */
+export function weeklyRates(h: HabitHistory, today: Day, weekStartsOn: 'monday' | 'sunday', slots = WEEKLY_UNTIL_WEEKS): PeriodRate[] {
+  const end = effectiveEnd(h, today);
+  const first = firstWeek(h, today, weekStartsOn);
+  const rates = Array.from({ length: slots }, (_, i) => {
+    const from = addDays(first, 7 * i);
+    const to = addDays(from, 6);
+    return { key: from, partial: from <= today && today <= to, ...rate(h, from, minDay(to, end)) };
+  });
+  return settlePartial(rates, MIN_PARTIAL_DAYS.week);
+}
+
+/**
+ * 12 months ending with the current one (so far, `partial`). A habit younger than that starts
+ * on its first month, and the months still to come close the row.
+ */
+export function monthlyRates(h: HabitHistory, today: Day, slots = 12): PeriodRate[] {
+  const end = effectiveEnd(h, today);
   const current = monthOf(today);
-  const months = Array.from({ length: 12 }, (_, i) => addMonths(current, i - 12));
-  return { months, from: firstDayOfMonth(months[0]), to: lastDayOfMonth(months[11]) };
-}
-
-export function monthlyRates(h: HabitHistory, today: Day): (Rate & { month: Month })[] {
-  return lastTwelveMonths(today).months.map((month) => ({
-    month,
-    ...rate(h, firstDayOfMonth(month), lastDayOfMonth(month)),
-  }));
+  const startMonth = monthOf(minDay(h.start, today));
+  const earliest = addMonths(current, 1 - slots);
+  const first = startMonth > earliest ? startMonth : earliest;
+  const rates = Array.from({ length: slots }, (_, i) => {
+    const month = addMonths(first, i);
+    return { key: month, partial: month === current, ...rate(h, firstDayOfMonth(month), minDay(lastDayOfMonth(month), end)) };
+  });
+  return settlePartial(rates, MIN_PARTIAL_DAYS.month);
 }
 
 /** One entry per calendar year since the habit started; the current year runs to date. */
@@ -109,14 +168,30 @@ export function weekdayRates(h: HabitHistory, from: Day, to: Day): Rate[] {
   return counts.map(({ done, total }) => ({ done, total, ratio: total === 0 ? null : done / total }));
 }
 
+/** The 52 weeks up to the last day that counts: every weekday appears the same number of times. */
+export function lastYearRange(h: HabitHistory, today: Day): { from: Day; to: Day } {
+  const to = effectiveEnd(h, today);
+  return { from: addDays(to, -363), to };
+}
+
 /**
- * Indexes of the hardest and easiest entries of a list of rates (e.g. weekdays).
- * Null when there's nothing to tell apart: fewer than two rates, or all equal.
+ * What the weekday rates say. Not `ready` until every weekday has enough days (`weeksToGo`
+ * says how many more weeks). Then the hardest and easiest days, as positions in `rates`:
+ * every day tied at the bottom (or top), unless more than three are, which says nothing.
+ * Both empty when no day stands out. Rates compare as the rounded percents shown on screen.
  */
-export function extremes(rates: Rate[]): { hardest: number; easiest: number } | null {
-  const known = rates.map((r, i) => ({ ratio: r.ratio, i })).filter((r): r is { ratio: number; i: number } => r.ratio !== null);
-  if (known.length < 2) return null;
-  const hardest = known.reduce((a, b) => (b.ratio < a.ratio ? b : a));
-  const easiest = known.reduce((a, b) => (b.ratio > a.ratio ? b : a));
-  return hardest.ratio === easiest.ratio ? null : { hardest: hardest.i, easiest: easiest.i };
+export type WeekdayStory = { ready: false; weeksToGo: number } | { ready: true; hardest: number[]; easiest: number[] };
+
+export function weekdayStory(rates: Rate[]): WeekdayStory {
+  const fewest = Math.min(...rates.map((r) => r.total));
+  if (fewest < MIN_WEEKDAY_SAMPLES) return { ready: false, weeksToGo: MIN_WEEKDAY_SAMPLES - fewest };
+  const pct = rates.map((r) => Math.round((r.ratio ?? 0) * 100));
+  const low = Math.min(...pct);
+  const high = Math.max(...pct);
+  if (high - low < MIN_WEEKDAY_GAP) return { ready: true, hardest: [], easiest: [] };
+  const at = (value: number) => {
+    const positions = pct.flatMap((p, i) => (p === value ? [i] : []));
+    return positions.length <= 3 ? positions : [];
+  };
+  return { ready: true, hardest: at(low), easiest: at(high) };
 }

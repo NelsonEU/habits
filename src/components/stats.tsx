@@ -3,11 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
 import type { CalendarCell } from '@/domain/calendar';
-import type { Month } from '@/domain/day';
 import type { WeekStart } from '@/domain/model';
-import type { Rate } from '@/domain/stats';
+import type { PeriodRate, Rate } from '@/domain/stats';
 import { locale } from '@/i18n';
-import { longDay, monthLetter, monthShort, monthYear, percent } from '@/i18n/format';
+import { dayMonth, longDay, monthShort, monthYear, percent } from '@/i18n/format';
 import { cn } from '@/lib/cn';
 import { useTheme } from '@/theme';
 import { Icon } from './icon';
@@ -79,17 +78,17 @@ export function TrendLine({ trend }: { trend: { direction: 'up' | 'down' | 'same
 }
 
 /** The 12-month trend of an overview card: bars only, the card itself carries the numbers. */
-export function MiniTrend({ months, color: habitColor }: { months: (Rate & { month: Month })[]; color: string }) {
+export function MiniTrend({ months, color: habitColor }: { months: PeriodRate[]; color: string }) {
   const color = useTheme().mark(habitColor);
   const height = 34;
   return (
     <View className="gap-1.5" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View className="flex-row items-end gap-1" style={{ height }}>
         {months.map((m) => (
-          <View key={m.month} className="flex-1 items-center justify-end" style={{ height }}>
+          <View key={m.key} className="flex-1 items-center justify-end" style={{ height }}>
             {m.ratio !== null && (
               <View
-                className={cn('w-full rounded-t-[2px]', m.ratio === 0 && 'bg-empty')}
+                className={cn('w-full rounded-t-[2px]', m.ratio === 0 && 'bg-empty', m.partial && 'opacity-50')}
                 style={{ height: Math.max(2, Math.round(m.ratio * height)), backgroundColor: m.ratio > 0 ? color : undefined }}
               />
             )}
@@ -97,50 +96,98 @@ export function MiniTrend({ months, color: habitColor }: { months: (Rate & { mon
         ))}
       </View>
       <View className="flex-row justify-between">
-        <Text className="text-[11px] text-faint">{monthYear(months[0].month, locale)}</Text>
-        <Text className="text-[11px] text-faint">{monthYear(months[months.length - 1].month, locale)}</Text>
+        <Text className="text-[11px] text-faint">{monthYear(months[0].key, locale)}</Text>
+        {/* A young habit's row ends in months still to come: no date to put there. */}
+        {months.at(-1)!.partial && <Text className="text-[11px] text-faint">{monthYear(months.at(-1)!.key, locale)}</Text>}
       </View>
     </View>
   );
 }
 
-/** % of days kept per month. The latest month's value shows; tap another bar to see its own. */
-export function MonthBars({ months, color: habitColor }: { months: (Rate & { month: Month })[]; color: string }) {
+/** A young habit's overview card: its days so far (up to four weeks), filling the row from the left. */
+export function DayStrip({ days, color: habitColor }: { days: CalendarCell[]; color: string }) {
+  const { t } = useTranslation();
+  const color = useTheme().mark(habitColor);
+  const slots = 28;
+  return (
+    <View className="gap-1.5" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View className="-mx-px flex-row">
+        {days.map((c) => (
+          <View key={c.day} className="p-px" style={{ width: `${100 / slots}%` }}>
+            <View
+              className={cn(
+                'aspect-square rounded-[2px]',
+                c.state === 'missed' && 'bg-empty',
+                c.isToday && c.state !== 'done' && 'border border-ink',
+              )}
+              style={{ backgroundColor: c.state === 'done' ? color : undefined }}
+            />
+          </View>
+        ))}
+      </View>
+      <View className="flex-row justify-between">
+        <Text className="text-[11px] text-faint">{dayMonth(days[0].day, locale)}</Text>
+        <Text className="text-[11px] text-faint">{t('common.today')}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** One bar of PeriodBars: a week or a month, with its axis letter or number. */
+export type PeriodBar = { key: string; axis: string; a11yLabel: string; rate: Rate; partial: boolean };
+
+/**
+ * % of days kept per week or month. Periods to come stay empty; the one in progress is lighter.
+ * The latest period's value shows; tap another bar to see its own.
+ */
+export function PeriodBars({ bars, color: habitColor }: { bars: PeriodBar[]; color: string }) {
   const { t } = useTranslation();
   const color = useTheme().mark(habitColor);
   const height = 120;
-  const lastKnown = months.map((m) => m.ratio !== null).lastIndexOf(true);
+  const lastKnown = bars.map((b) => b.rate.ratio !== null).lastIndexOf(true);
   const [selected, setSelected] = useState(lastKnown);
 
   return (
     <View className="gap-2">
       <View className="flex-row items-end gap-1.5" style={{ height: height + 18 }}>
-        {months.map((m, i) => (
+        {bars.map((b, i) => (
           <Pressable
-            key={m.month}
+            key={b.key}
             accessibilityRole="button"
-            accessibilityLabel={t('stats.valueA11y', { label: monthYear(m.month, locale), value: ratioText(m, t) })}
+            accessibilityLabel={t('stats.valueA11y', {
+              label: b.partial ? t('stats.soFar', { label: b.a11yLabel }) : b.a11yLabel,
+              value: ratioText(b.rate, t),
+            })}
             onPress={() => setSelected(i)}
             hitSlop={{ top: 8, bottom: 8 }}
             className="flex-1 items-center justify-end gap-1"
             style={{ height: height + 18 }}
           >
-            {i === selected && m.ratio !== null && (
-              <Text className="text-[11px] font-semibold tabular-nums">{percent(m.ratio, locale)}</Text>
+            {i === selected && b.rate.ratio !== null && (
+              // Overflows a narrow column on both sides: "100 %" stays on one line.
+              <View className="-mx-4 self-stretch">
+                <Text numberOfLines={1} className="text-center text-[11px] font-semibold tabular-nums">
+                  {percent(b.rate.ratio, locale)}
+                </Text>
+              </View>
             )}
-            {m.ratio !== null && (
+            {b.rate.ratio !== null && (
               <View
-                className={cn('w-full max-w-6 rounded-t', m.ratio === 0 && 'bg-empty', i !== selected && 'opacity-75')}
-                style={{ height: Math.max(3, Math.round(m.ratio * height)), backgroundColor: m.ratio > 0 ? color : undefined }}
+                className={cn(
+                  'w-full max-w-6 rounded-t',
+                  b.rate.ratio === 0 && 'bg-empty',
+                  b.partial ? 'opacity-50' : i !== selected && 'opacity-75',
+                )}
+                style={{ height: Math.max(3, Math.round(b.rate.ratio * height)), backgroundColor: b.rate.ratio > 0 ? color : undefined }}
               />
             )}
           </Pressable>
         ))}
       </View>
       <View className="flex-row gap-1.5" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {months.map((m, i) => (
-          <Text key={m.month} className={cn('flex-1 text-center text-[11px]', i === selected ? 'text-ink' : 'text-faint')}>
-            {monthLetter(m.month, locale)}
+        {bars.map((b, i) => (
+          <Text key={b.key} numberOfLines={1} className={cn('flex-1 text-center text-[11px]', i === selected ? 'text-ink' : 'text-faint')}>
+            {b.axis}
           </Text>
         ))}
       </View>
@@ -195,7 +242,7 @@ export function HBars({
   );
 }
 
-/** The last 26 weeks, one column per week, with a legend for the cell states. */
+/** One column per week (see calendarWeeks), with a legend for the cell states. */
 export function CalendarGrid({
   weeks,
   color: habitColor,
