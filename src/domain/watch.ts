@@ -1,4 +1,4 @@
-import { addDays, isDay, type Day } from './day';
+import { addDays, type Day } from './day';
 import { habitsOn, type Snapshot } from './model';
 
 /*
@@ -22,8 +22,11 @@ export type WatchHabit = {
 /** Phone → watch: today's habits, in display order. */
 export type WatchPayload = { v: typeof WATCH_FORMAT; day: Day; habits: WatchHabit[] };
 
-/** Watch → phone: one habit ticked or unticked on a day. */
-export type WatchTick = { habitId: number; day: Day; ticked: boolean };
+/*
+ * Watch → phone: { v, habitId, day, ticked }, one habit ticked or unticked on a day. Read and
+ * written to the database natively (modules/watch-link/ios/WatchTicks.swift), so it counts
+ * even when the app isn't running.
+ */
 
 /** Consecutive ticked days ending yesterday (today doesn't count yet). */
 function streakBefore(checked: Set<Day>, today: Day): number {
@@ -47,15 +50,4 @@ export function watchPayload(snapshot: Pick<Snapshot, 'habits' | 'checks'>, toda
       };
     }),
   };
-}
-
-/** A tick from the watch, or null for anything this version doesn't understand. */
-export function parseWatchTick(raw: unknown): WatchTick | null {
-  if (typeof raw !== 'object' || raw === null) return null;
-  const { v, habitId, day, ticked } = raw as Record<string, unknown>;
-  if (v !== WATCH_FORMAT) return null;
-  if (typeof habitId !== 'number' || !Number.isInteger(habitId)) return null;
-  if (typeof day !== 'string' || !isDay(day)) return null;
-  if (typeof ticked !== 'boolean') return null;
-  return { habitId, day, ticked };
 }

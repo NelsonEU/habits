@@ -7,8 +7,8 @@ import { requireOptionalNativeModule } from 'expo';
 type WatchLinkModule = {
   /** Sends today's habits (a JSON WatchPayload) to the watch. Only the latest one is kept. */
   updateContext(payload: string): void;
-  /** Ticks received from the watch since the last call, raw. */
-  takeTicks(): unknown[];
+  /** Whether ticks from the watch changed the database since the last call (they're applied natively). */
+  takeChanged(): boolean;
   addListener(event: 'onTicks', listener: () => void): { remove(): void };
 };
 

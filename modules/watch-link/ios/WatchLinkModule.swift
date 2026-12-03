@@ -1,9 +1,9 @@
 import ExpoModulesCore
 import WatchConnectivity
 
-/// The iPhone side of the watch sync. JS sends today's habits with `updateContext`; ticks made on
-/// the watch are kept here until JS takes them with `takeTicks`, and `onTicks` tells JS that some
-/// arrived. Ticks are stored, not pushed: they can arrive before JS is listening (at launch).
+/// The iPhone side of the watch sync. JS sends today's habits with `updateContext`. Ticks made on
+/// the watch are written to the database here, natively, since they can arrive while JS isn't
+/// running; `onTicks` and `takeChanged` tell JS to reload.
 public class WatchLinkModule: Module {
   public func definition() -> ModuleDefinition {
     Name("WatchLink")
@@ -21,8 +21,8 @@ public class WatchLinkModule: Module {
       WatchSession.shared.send(payload: payload)
     }
 
-    Function("takeTicks") { () -> [[String: Any]] in
-      WatchSession.shared.takeTicks()
+    Function("takeChanged") { () -> Bool in
+      WatchSession.shared.takeChanged()
     }
   }
 }
@@ -36,10 +36,14 @@ final class WatchSession: NSObject, WCSessionDelegate {
   private let lock = NSLock()
   /// The last payload JS asked to send, sent again once the session is ready.
   private var latestPayload: String?
-  private static let ticksKey = "watchLink.pendingTicks"
+  /// Set when a tick changed the database, until JS has reloaded.
+  private static let changedKey = "watchLink.changed"
 
+  /// Called at launch and again when JS starts: only the first call does anything.
   func activate() {
     guard WCSession.isSupported() else { return }
+    lock.lock()
+    defer { lock.unlock() }
     let session = WCSession.default
     if session.delegate == nil {
       session.delegate = self
@@ -67,14 +71,11 @@ final class WatchSession: NSObject, WCSessionDelegate {
     try? session.updateApplicationContext(["payload": payload])
   }
 
-  /// Ticks received from the watch and not yet applied. Kept on disk until JS takes them,
-  /// so a tick isn't lost if the app quits first.
-  func takeTicks() -> [[String: Any]] {
-    lock.lock()
-    defer { lock.unlock() }
-    let ticks = UserDefaults.standard.array(forKey: Self.ticksKey) as? [[String: Any]] ?? []
-    UserDefaults.standard.removeObject(forKey: Self.ticksKey)
-    return ticks
+  /// Whether ticks from the watch changed the database since the last call.
+  func takeChanged() -> Bool {
+    let changed = UserDefaults.standard.bool(forKey: Self.changedKey)
+    if changed { UserDefaults.standard.removeObject(forKey: Self.changedKey) }
+    return changed
   }
 
   // MARK: WCSessionDelegate
@@ -93,12 +94,11 @@ final class WatchSession: NSObject, WCSessionDelegate {
     store(tick: message)
   }
 
-  private func store(tick userInfo: [String: Any]) {
-    lock.lock()
-    var ticks = UserDefaults.standard.array(forKey: Self.ticksKey) as? [[String: Any]] ?? []
-    ticks.append(userInfo)
-    UserDefaults.standard.set(ticks, forKey: Self.ticksKey)
-    lock.unlock()
+  /// Applying a tick twice is harmless: it sets a state, it doesn't flip it.
+  private func store(tick raw: [String: Any]) {
+    guard let tick = WatchTick(raw), WatchTicks.write(tick) else { return }
+    WatchTicks.cancelReminders(after: tick)
+    UserDefaults.standard.set(true, forKey: Self.changedKey)
     DispatchQueue.main.async { self.onTicks?() }
   }
 

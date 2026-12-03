@@ -1,6 +1,6 @@
 import type { Day } from './day';
 import type { Habit } from './model';
-import { parseWatchTick, watchPayload } from './watch';
+import { watchPayload } from './watch';
 
 const habit = (id: number, extra: Partial<Habit> = {}): Habit => ({
   id,
@@ -41,23 +41,5 @@ describe('watchPayload', () => {
 
   it('is empty without habits', () => {
     expect(watchPayload({ habits: [], checks: new Map() }, today).habits).toEqual([]);
-  });
-});
-
-describe('parseWatchTick', () => {
-  it('reads a tick', () => {
-    expect(parseWatchTick({ v: 1, habitId: 2, day: '2026-12-03', ticked: false })).toEqual({
-      habitId: 2,
-      day: '2026-12-03',
-      ticked: false,
-    });
-  });
-
-  it('rejects other versions and malformed ticks', () => {
-    expect(parseWatchTick({ v: 2, habitId: 2, day: '2026-12-03', ticked: true })).toBeNull();
-    expect(parseWatchTick({ v: 1, habitId: 2.5, day: '2026-12-03', ticked: true })).toBeNull();
-    expect(parseWatchTick({ v: 1, habitId: 2, day: '03/12/2026', ticked: true })).toBeNull();
-    expect(parseWatchTick({ v: 1, habitId: 2, day: '2026-12-03' })).toBeNull();
-    expect(parseWatchTick(null)).toBeNull();
   });
 });
