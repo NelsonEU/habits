@@ -143,3 +143,25 @@ None. The app works the same in all regions. The interface is in English or Fren
 6. REGULATED INDUSTRY OR THIRD-PARTY MATERIAL
 Not applicable. The app is not a medical device, gives no medical advice, and includes no protected third-party material.
 ```
+
+## What’s New in 1.3.0
+
+**English**
+
+```
+Habits is now on Apple Watch.
+
+• Tick off today’s habits from your wrist, with your streaks right there
+• Your ticks reach your iPhone, even when the app is closed there, and that day’s reminders stop
+• Habits are still created and edited on your iPhone
+```
+
+**Français**
+
+```
+Habits arrive sur l’Apple Watch.
+
+• Valide les habitudes du jour depuis ton poignet, avec tes séries sous les yeux
+• Tes validations arrivent sur ton iPhone, même quand l’app y est fermée, et les rappels du jour s’arrêtent
+• Les habitudes se créent et se modifient toujours sur l’iPhone
+```
