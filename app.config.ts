@@ -104,6 +104,8 @@ const config: ExpoConfig = {
     // Must stay BEFORE expo-notifications: see the plugin's comment.
     './plugins/without-push-entitlement',
     'expo-notifications',
+    // The Apple Watch app and any other native targets: see targets/*/expo-target.config.js.
+    '@bacons/apple-targets',
   ],
   experiments: {
     typedRoutes: true,

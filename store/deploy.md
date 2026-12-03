@@ -54,6 +54,14 @@ SIM=62E100FB-3EAE-46C8-804D-8709B376E2CE ./scripts/screenshots/take.sh
 
 The first command needs Xcode closed. The second asks you to tap **Open** in the simulator, then press Enter, for each link.
 
+Apple Watch (416×496, from the 46 mm watch simulator paired with the iPhone one, both with the app installed):
+
+```sh
+./scripts/screenshots/take-watch.sh
+```
+
+It pauses once per language for you to scroll the watch down to "All done", then press Enter.
+
 ## Android (APK on GitHub Releases)
 
 After the version bump is committed and pushed:

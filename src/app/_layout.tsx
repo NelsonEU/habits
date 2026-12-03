@@ -11,6 +11,7 @@ import { initDatabase } from '@/db/schema';
 import { useSnapshot } from '@/db/store';
 import { useDoneAction, useReminderSync } from '@/reminders/notifications';
 import { ThemeProvider, useTheme } from '@/theme';
+import { useWatchSync } from '@/watch/use-watch-sync';
 
 export default function RootLayout() {
   return (
@@ -26,12 +27,13 @@ export default function RootLayout() {
 
 /**
  * Everything that needs the database, hence inside SQLiteProvider: the theme setting comes from
- * it, scheduled reminders follow its data, and their "Done" button writes to it.
+ * it, scheduled reminders follow its data, their "Done" button writes to it, and the Apple Watch app syncs with it.
  */
 function ThemedApp() {
   const { settings } = useSnapshot();
   useReminderSync();
   useDoneAction();
+  useWatchSync();
   return (
     <ThemeProvider preference={settings.theme}>
       <Screens />
