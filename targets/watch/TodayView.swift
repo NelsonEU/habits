@@ -7,7 +7,9 @@ struct TodayView: View {
   var body: some View {
     NavigationStack {
       Group {
-        if store.habits.isEmpty {
+        if store.waitingForPhone {
+          WaitingView()
+        } else if store.habits.isEmpty {
           EmptyHabitsView()
         } else {
           ScrollView {
@@ -137,10 +139,34 @@ struct EmptyHabitsView: View {
   }
 }
 
+/// Shown until the phone has sent anything, for example right after installing.
+struct WaitingView: View {
+  var body: some View {
+    ScrollView {
+      VStack(spacing: 8) {
+        Logo().frame(width: 56)
+        Text("Waiting for your iPhone")
+          .font(AppFont.title(19))
+          .foregroundStyle(Theme.ink)
+          .multilineTextAlignment(.center)
+        Text("Open Habits on your iPhone to bring your habits here.")
+          .font(AppFont.figtree(12.5, relativeTo: .footnote))
+          .foregroundStyle(Theme.muted)
+          .multilineTextAlignment(.center)
+      }
+      .padding(.top, 8)
+    }
+  }
+}
+
 #Preview("Today") {
-  TodayView().environmentObject(HabitStore())
+  TodayView().environmentObject(HabitStore(preview: .sample))
 }
 
 #Preview("Empty") {
-  TodayView().environmentObject(HabitStore(habits: []))
+  TodayView().environmentObject(HabitStore(preview: WatchPayload(v: 1, day: Day.of(Date()), habits: [])))
+}
+
+#Preview("Waiting") {
+  TodayView().environmentObject(HabitStore(preview: nil))
 }

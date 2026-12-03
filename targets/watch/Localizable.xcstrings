@@ -153,66 +153,34 @@
         }
       }
     },
-    "No screens in bed": {
+    "Waiting for your iPhone": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No screens in bed"
+            "value": "Waiting for your iPhone"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pas d’écran au lit"
+            "value": "En attente de ton iPhone"
           }
         }
       }
     },
-    "Read 10 pages": {
+    "Open Habits on your iPhone to bring your habits here.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read 10 pages"
+            "value": "Open Habits on your iPhone to bring your habits here."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lire 10 pages"
-          }
-        }
-      }
-    },
-    "Walk 30 minutes": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Walk 30 minutes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Marcher 30 minutes"
-          }
-        }
-      }
-    },
-    "Floss": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Floss"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Passer le fil dentaire"
+            "value": "Ouvre Habits sur ton iPhone pour retrouver tes habitudes ici."
           }
         }
       }
