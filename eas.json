@@ -6,6 +6,7 @@
   },
   "build": {
     "development": {
+      "node": "24.8.0",
       "developmentClient": true,
       "distribution": "internal",
       "android": {
@@ -13,6 +14,7 @@
       }
     },
     "preview": {
+      "node": "24.8.0",
       "distribution": "internal",
       "android": {
         "buildType": "apk"
@@ -22,6 +24,7 @@
       }
     },
     "production": {
+      "node": "24.8.0",
       "env": {
         "EXPO_PUBLIC_FEEDBACK_EMAIL": "hello@arn0.be"
       },
